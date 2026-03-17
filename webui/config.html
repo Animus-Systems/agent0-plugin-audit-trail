@@ -1,0 +1,116 @@
+<html>
+<head>
+  <title>Audit Trail</title>
+</head>
+<body>
+  <div x-data>
+    <template x-if="config">
+      <div>
+        <div class="section-title">Audit Trail</div>
+        <div class="section-description">
+          Structured task records, local SQLite storage, and a WebUI dashboard for the active project.
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Enabled</div>
+            <div class="field-description">Turns audit ticket creation on or off for this scope.</div>
+          </div>
+          <div class="field-control">
+            <label class="toggle">
+              <input type="checkbox" x-model="config.enabled" />
+              <span class="toggler"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Summary Max Characters</div>
+            <div class="field-description">Max characters stored for input and output summaries.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="100" max="5000" x-model.number="config.summary_max_chars" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Cost Log Fetch Count</div>
+            <div class="field-description">How many recent log items to scan for usage and pricing data.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="10" max="1000" x-model.number="config.cost_log_fetch_count" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Default Cost Model</div>
+            <div class="field-description">Fallback pricing model when the runtime logs do not expose a precise model name.</div>
+          </div>
+          <div class="field-control">
+            <input type="text" x-model="config.default_cost_model" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Retention Days</div>
+            <div class="field-description">Delete old tickets on startup. Use 0 to keep everything.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="0" max="3650" x-model.number="config.retention_days" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Stale Timeout Minutes</div>
+            <div class="field-description">How long a running ticket can stay open before startup cleanup marks it TIMEOUT.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="1" max="1440" x-model.number="config.stale_timeout_minutes" />
+          </div>
+        </div>
+
+        <div class="field" x-init="context.autoTagsText = Array.isArray(config.auto_tags) ? config.auto_tags.join(', ') : ''">
+          <div class="field-label">
+            <div class="field-title">Auto Tags</div>
+            <div class="field-description">Comma-separated tags applied to every ticket created in this scope.</div>
+          </div>
+          <div class="field-control">
+            <input
+              type="text"
+              x-model="context.autoTagsText"
+              @input="config.auto_tags = context.autoTagsText.split(',').map((tag) => tag.trim()).filter(Boolean)" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Show Sidebar Entry</div>
+            <div class="field-description">Keeps the quick-access Audit Trail button visible in the sidebar menu.</div>
+          </div>
+          <div class="field-control">
+            <label class="toggle">
+              <input type="checkbox" x-model="config.show_sidebar_panel" />
+              <span class="toggler"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Dashboard</div>
+            <div class="field-description">Open the Audit Trail dashboard modal directly from plugin settings.</div>
+          </div>
+          <div class="field-control">
+            <button class="btn btn-field" @click="openModal('/plugins/ciq_audit_trail/webui/main.html')">Open Dashboard</button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</body>
+</html>

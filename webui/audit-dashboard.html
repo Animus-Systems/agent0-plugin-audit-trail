@@ -1,0 +1,218 @@
+<html>
+<head>
+  <title>Audit Trail</title>
+  <script type="module">
+    import { store } from "/plugins/ciq_audit_trail/webui/audit-store.js";
+  </script>
+</head>
+<body>
+  <div x-data>
+    <template x-if="$store.auditTrail">
+      <div class="audit-shell" x-create="$store.auditTrail.onOpen()" x-destroy="$store.auditTrail.cleanup()">
+        <div class="audit-header">
+          <div>
+            <div class="audit-title">Audit Trail</div>
+            <div class="audit-subtitle">Structured task records for the active project context.</div>
+          </div>
+          <div class="audit-actions">
+            <button class="button" @click="$store.auditTrail.refresh()" :disabled="$store.auditTrail.loading">Refresh</button>
+            <button class="button confirm" @click="$store.auditTrail.exportTickets('csv')" :disabled="$store.auditTrail.exporting">Export CSV</button>
+            <button class="button" @click="$store.auditTrail.exportTickets('json')" :disabled="$store.auditTrail.exporting">Export JSON</button>
+          </div>
+        </div>
+
+        <div class="audit-summary-grid">
+          <div class="audit-summary-card">
+            <div class="audit-summary-label">Tasks</div>
+            <div class="audit-summary-value" x-text="$store.auditTrail.summary.total_tasks"></div>
+          </div>
+          <div class="audit-summary-card">
+            <div class="audit-summary-label">Total Cost</div>
+            <div class="audit-summary-value" x-text="$store.auditTrail.formatCost($store.auditTrail.summary.total_cost_usd)"></div>
+          </div>
+          <div class="audit-summary-card">
+            <div class="audit-summary-label">Avg Duration</div>
+            <div class="audit-summary-value" x-text="$store.auditTrail.formatDuration($store.auditTrail.summary.avg_duration_s)"></div>
+          </div>
+        </div>
+
+        <div class="audit-chart">
+          <div class="audit-section-title">Daily Cost</div>
+          <template x-if="$store.auditTrail.summary.daily_costs.length === 0">
+            <div class="audit-empty">No cost data recorded yet.</div>
+          </template>
+          <template x-if="$store.auditTrail.summary.daily_costs.length > 0">
+            <div class="audit-chart-bars">
+              <template x-for="item in $store.auditTrail.chartRows()" :key="`${item.day}-${item.agent_profile}`">
+                <div class="audit-bar-row">
+                  <div class="audit-bar-label">
+                    <span x-text="item.day"></span>
+                    <span x-text="item.agent_profile || 'default'"></span>
+                  </div>
+                  <div class="audit-bar-track">
+                    <div class="audit-bar-fill" :style="{ width: `${item.percent}%` }"></div>
+                  </div>
+                  <div class="audit-bar-value" x-text="$store.auditTrail.formatCost(item.total_cost_usd)"></div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+
+        <div class="audit-toolbar">
+          <input type="text" x-model="$store.auditTrail.filters.query" placeholder="Search input or output..." @input.debounce.250ms="$store.auditTrail.loadTickets()" />
+          <select x-model="$store.auditTrail.filters.status" @change="$store.auditTrail.loadTickets()">
+            <option value="">All statuses</option>
+            <option value="RUNNING">Running</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="FAILED">Failed</option>
+            <option value="TIMEOUT">Timeout</option>
+          </select>
+          <input type="text" x-model="$store.auditTrail.filters.agent_profile" placeholder="Agent profile" @input.debounce.250ms="$store.auditTrail.loadTickets()" />
+          <input type="text" x-model="$store.auditTrail.filters.tag" placeholder="Tag" @input.debounce.250ms="$store.auditTrail.loadTickets()" />
+          <button class="button" @click="$store.auditTrail.resetFilters()">Reset</button>
+        </div>
+
+        <div class="audit-content">
+          <div class="audit-list">
+            <div class="audit-table-header">
+              <span>Task Summary</span>
+              <span>Agent</span>
+              <span>Duration</span>
+              <span>Cost</span>
+              <span>Status</span>
+            </div>
+            <template x-if="$store.auditTrail.loading">
+              <div class="audit-empty">Loading tickets...</div>
+            </template>
+            <template x-if="!$store.auditTrail.loading && $store.auditTrail.tickets.length === 0">
+              <div class="audit-empty">No tickets matched the current filters.</div>
+            </template>
+            <template x-for="ticket in $store.auditTrail.tickets" :key="ticket.id">
+              <button class="audit-row" :class="{ selected: $store.auditTrail.selectedTicketId === ticket.id }" @click="$store.auditTrail.openTicket(ticket.id)">
+                <span>
+                  <strong x-text="ticket.input_summary || '(No input summary)'"></strong>
+                  <small x-text="$store.auditTrail.formatTimestamp(ticket.started_at)"></small>
+                </span>
+                <span x-text="ticket.agent_profile || 'default'"></span>
+                <span x-text="$store.auditTrail.formatDuration(ticket.duration_s)"></span>
+                <span x-text="$store.auditTrail.formatCost(ticket.cost_usd)"></span>
+                <span class="audit-status" :class="$store.auditTrail.statusClass(ticket.status)" x-text="ticket.status"></span>
+              </button>
+            </template>
+          </div>
+
+          <div class="audit-detail">
+            <template x-if="$store.auditTrail.detailLoading">
+              <div class="audit-empty">Loading ticket details...</div>
+            </template>
+            <template x-if="!$store.auditTrail.detailLoading && !$store.auditTrail.ticketDetail">
+              <div class="audit-empty">Select a ticket to inspect details.</div>
+            </template>
+            <template x-if="$store.auditTrail.ticketDetail">
+              <div class="audit-detail-card">
+                <div class="audit-detail-top">
+                  <div>
+                    <div class="audit-section-title">Ticket Detail</div>
+                    <div class="audit-detail-meta">
+                      <span x-text="`Context: ${$store.auditTrail.ticketDetail.context_id || 'n/a'}`"></span>
+                      <span x-text="`Project: ${$store.auditTrail.ticketDetail.project || 'default'}`"></span>
+                    </div>
+                  </div>
+                  <button class="button danger" @click="$store.auditTrail.deleteSelected()" :disabled="$store.auditTrail.ticketDetail.status === 'RUNNING'">Delete</button>
+                </div>
+
+                <div class="audit-kv-grid">
+                  <div><strong>Status</strong><span x-text="$store.auditTrail.ticketDetail.status"></span></div>
+                  <div><strong>Parent</strong><span x-text="$store.auditTrail.ticketDetail.parent_id || 'root'"></span></div>
+                  <div><strong>Started</strong><span x-text="$store.auditTrail.formatTimestamp($store.auditTrail.ticketDetail.started_at)"></span></div>
+                  <div><strong>Ended</strong><span x-text="$store.auditTrail.formatTimestamp($store.auditTrail.ticketDetail.ended_at)"></span></div>
+                  <div><strong>Prompt Tokens</strong><span x-text="$store.auditTrail.ticketDetail.tokens_in ?? 'n/a'"></span></div>
+                  <div><strong>Completion Tokens</strong><span x-text="$store.auditTrail.ticketDetail.tokens_out ?? 'n/a'"></span></div>
+                  <div><strong>Cost</strong><span x-text="$store.auditTrail.formatCost($store.auditTrail.ticketDetail.cost_usd)"></span></div>
+                  <div><strong>Tags</strong><span x-text="$store.auditTrail.formatTags($store.auditTrail.ticketDetail.tags)"></span></div>
+                </div>
+
+                <div class="audit-detail-section">
+                  <div class="audit-section-title">Input Summary</div>
+                  <pre x-text="$store.auditTrail.ticketDetail.input_summary || ''"></pre>
+                </div>
+
+                <div class="audit-detail-section">
+                  <div class="audit-section-title">Output Summary</div>
+                  <pre x-text="$store.auditTrail.ticketDetail.output_summary || ''"></pre>
+                </div>
+
+                <div class="audit-detail-section">
+                  <div class="audit-section-title">Tool Calls</div>
+                  <template x-if="$store.auditTrail.parsedToolCalls().length === 0">
+                    <div class="audit-empty audit-empty-inline">No tool calls recorded for this ticket.</div>
+                  </template>
+                  <template x-for="toolCall in $store.auditTrail.parsedToolCalls()" :key="`${toolCall.type}-${toolCall.timestamp}`">
+                    <div class="audit-tool-call">
+                      <div class="audit-tool-call-head">
+                        <strong x-text="toolCall.heading || toolCall.type"></strong>
+                        <span x-text="$store.auditTrail.formatTimestamp(toolCall.timestamp)"></span>
+                      </div>
+                      <pre x-text="$store.auditTrail.formatToolCall(toolCall)"></pre>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <style>
+    .audit-shell { display: flex; flex-direction: column; gap: 1rem; padding: 0.75rem; min-width: min(90vw, 1200px); }
+    .audit-header, .audit-actions, .audit-toolbar, .audit-detail-top, .audit-tool-call-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+    .audit-title { font-size: 1.35rem; font-weight: 700; }
+    .audit-subtitle { color: var(--color-text-secondary); font-size: 0.9rem; }
+    .audit-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+    .audit-summary-card, .audit-chart, .audit-detail-card { border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-panel); padding: 0.9rem; }
+    .audit-summary-label { font-size: 0.75rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .audit-summary-value { font-size: 1.4rem; font-weight: 700; margin-top: 0.2rem; }
+    .audit-section-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .audit-chart-bars { display: flex; flex-direction: column; gap: 0.5rem; }
+    .audit-bar-row { display: grid; grid-template-columns: 210px 1fr 90px; gap: 0.75rem; align-items: center; }
+    .audit-bar-label { display: flex; flex-direction: column; font-size: 0.8rem; }
+    .audit-bar-track { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--color-border) 50%, transparent); overflow: hidden; }
+    .audit-bar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1f7a8c, #bfdbf7); min-width: 2%; }
+    .audit-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+    .audit-toolbar { display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 0.75rem; }
+    .audit-toolbar input, .audit-toolbar select { width: 100%; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-panel); color: var(--color-text); padding: 0.55rem 0.7rem; }
+    .audit-content { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.9fr); gap: 0.75rem; min-height: 420px; }
+    .audit-list { border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden; background: var(--color-panel); display: flex; flex-direction: column; }
+    .audit-table-header, .audit-row { display: grid; grid-template-columns: minmax(0, 3fr) 1fr 0.9fr 0.9fr 0.9fr; gap: 0.75rem; align-items: start; padding: 0.8rem 0.9rem; text-align: left; }
+    .audit-table-header { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border); }
+    .audit-row { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent); background: transparent; cursor: pointer; }
+    .audit-row:hover, .audit-row.selected { background: color-mix(in srgb, var(--color-background-hover) 70%, var(--color-panel)); }
+    .audit-row strong { display: block; margin-bottom: 0.25rem; }
+    .audit-row small { display: block; color: var(--color-text-secondary); }
+    .audit-status { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0.2rem 0.55rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .audit-status-completed { background: rgba(32, 143, 76, 0.14); color: #2b8a3e; }
+    .audit-status-failed { background: rgba(201, 42, 42, 0.14); color: #c92a2a; }
+    .audit-status-running { background: rgba(25, 113, 194, 0.14); color: #1971c2; }
+    .audit-status-timeout { background: rgba(245, 159, 0, 0.14); color: #d97706; }
+    .audit-detail { min-height: 100%; }
+    .audit-detail-meta { display: flex; flex-direction: column; gap: 0.2rem; color: var(--color-text-secondary); font-size: 0.8rem; }
+    .audit-kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 1rem; margin: 0.8rem 0 1rem; }
+    .audit-kv-grid > div { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem; }
+    .audit-detail-section { margin-top: 1rem; }
+    .audit-detail-section pre, .audit-tool-call pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; border: 1px solid var(--color-border); border-radius: 8px; background: color-mix(in srgb, var(--color-background) 70%, var(--color-panel)); padding: 0.75rem; font-size: 0.8rem; }
+    .audit-tool-call { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.75rem; }
+    .audit-empty { display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; color: var(--color-text-secondary); }
+    .audit-empty-inline { padding: 0.5rem 0; justify-content: flex-start; }
+    @media (max-width: 980px) {
+      .audit-summary-grid, .audit-content, .audit-toolbar { grid-template-columns: 1fr; }
+      .audit-bar-row { grid-template-columns: 1fr; }
+      .audit-table-header, .audit-row { grid-template-columns: 1.6fr 1fr 1fr; }
+      .audit-table-header span:nth-child(4), .audit-table-header span:nth-child(5),
+      .audit-row span:nth-child(4), .audit-row span:nth-child(5) { justify-self: start; }
+    }
+  </style>
+</body>
+</html>

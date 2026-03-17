@@ -1,0 +1,10 @@
+name: ciq_audit_trail
+title: Audit Trail
+description: Structured per-project task audit records, cost estimates, and a dashboard for Agent Zero.
+version: 1.0.0
+settings_sections:
+  - agent
+  - developer
+per_project_config: true
+per_agent_config: false
+always_enabled: false

@@ -1,0 +1,8 @@
+enabled: true
+summary_max_chars: 500
+auto_tags: []
+cost_log_fetch_count: 100
+default_cost_model: claude-3-5-sonnet
+retention_days: 0
+show_sidebar_panel: true
+stale_timeout_minutes: 10

@@ -1,0 +1,12 @@
+<!-- Audit Trail -->
+<div x-data>
+  <button
+    x-move-after=".quick-actions-dropdown .dropdown-header + .dropdown-item"
+    class="dropdown-item"
+    id="audit-trail-dropdown"
+    title="Audit Trail"
+    @click="openModal('/plugins/ciq_audit_trail/webui/main.html'); dropdownOpen = false">
+    <span class="material-symbols-outlined">assignment</span>
+    <span>Audit Trail</span>
+  </button>
+</div>
