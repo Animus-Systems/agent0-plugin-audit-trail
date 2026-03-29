@@ -1,45 +1,60 @@
 {
-  "claude-3-5-sonnet": {
+  "minimax-m2.5": {
     "aliases": [
-      "claude-3-5-sonnet",
-      "claude-3-5-sonnet-latest",
-      "anthropic/claude-3-5-sonnet",
-      "claude-3-5-sonnet-20241022"
+      "minimax-m2.5",
+      "minimax/minimax-m2.5",
+      "minimax-m2-5"
     ],
-    "input_per_1m": 3.0,
-    "output_per_1m": 15.0
+    "input_per_1m": 0.3,
+    "output_per_1m": 1.2
   },
-  "claude-3-7-sonnet": {
+  "deepseek-v3.2": {
     "aliases": [
-      "claude-3-7-sonnet",
-      "claude-3-7-sonnet-latest",
-      "anthropic/claude-3-7-sonnet"
+      "deepseek-v3.2",
+      "deepseek/deepseek-v3.2",
+      "deepseek-chat"
     ],
-    "input_per_1m": 3.0,
-    "output_per_1m": 15.0
+    "input_per_1m": 0.26,
+    "output_per_1m": 0.38
   },
-  "gpt-4o": {
+  "deepseek-r1": {
     "aliases": [
-      "gpt-4o",
-      "openai/gpt-4o"
+      "deepseek-r1",
+      "deepseek/deepseek-r1"
     ],
-    "input_per_1m": 2.5,
-    "output_per_1m": 10.0
+    "input_per_1m": 0.7,
+    "output_per_1m": 2.5
   },
-  "gpt-4.1": {
+  "gemini-2.5-flash": {
     "aliases": [
-      "gpt-4.1",
-      "openai/gpt-4.1"
+      "gemini-2.5-flash",
+      "google/gemini-2.5-flash"
     ],
-    "input_per_1m": 2.0,
-    "output_per_1m": 8.0
+    "input_per_1m": 0.3,
+    "output_per_1m": 2.5
   },
-  "o3": {
+  "gemini-2.5-flash-lite": {
     "aliases": [
-      "o3",
-      "openai/o3"
+      "gemini-2.5-flash-lite",
+      "google/gemini-2.5-flash-lite"
     ],
-    "input_per_1m": 15.0,
-    "output_per_1m": 60.0
+    "input_per_1m": 0.1,
+    "output_per_1m": 0.4
+  },
+  "llama-4-maverick": {
+    "aliases": [
+      "llama-4-maverick",
+      "meta-llama/llama-4-maverick"
+    ],
+    "input_per_1m": 0.27,
+    "output_per_1m": 0.85
+  },
+  "qwen3.5-plus": {
+    "aliases": [
+      "qwen3.5-plus",
+      "qwen/qwen3.5-plus"
+    ],
+    "input_per_1m": 0.26,
+    "output_per_1m": 1.56
   }
 }
