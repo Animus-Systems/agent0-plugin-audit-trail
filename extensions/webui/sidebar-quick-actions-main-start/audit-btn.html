@@ -1,0 +1,16 @@
+<html>
+<head>
+  <script type="module" src="/plugins/ciq_audit_trail/webui/audit-store.js"></script>
+</head>
+<body>
+  <div x-data>
+    <template x-if="$store.auditTrail">
+      <button class="config-button"
+              @click="openModal('/plugins/ciq_audit_trail/webui/main.html')"
+              title="Audit Trail">
+        <span class="material-symbols-outlined">assignment</span>
+      </button>
+    </template>
+  </div>
+</body>
+</html>

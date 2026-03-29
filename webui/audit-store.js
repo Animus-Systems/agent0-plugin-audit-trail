@@ -13,17 +13,21 @@ function normalizeError(error) {
 
 export const store = createStore("auditTrail", {
   contextId: "",
+  projectName: "",
   loading: false,
   detailLoading: false,
   exporting: false,
   tickets: [],
   selectedTicketId: "",
   ticketDetail: null,
+  costPeriod: "daily",
   summary: {
     total_tasks: 0,
     total_cost_usd: 0,
     avg_duration_s: 0,
     daily_costs: [],
+    weekly_costs: [],
+    monthly_costs: [],
   },
   filters: {
     query: "",
@@ -56,11 +60,14 @@ export const store = createStore("auditTrail", {
         context: this.contextId,
       });
       if (response.success) {
+        if (response.project_name) this.projectName = response.project_name;
         this.summary = {
           total_tasks: response.total_tasks || 0,
           total_cost_usd: response.total_cost_usd || 0,
           avg_duration_s: response.avg_duration_s || 0,
           daily_costs: response.daily_costs || [],
+          weekly_costs: response.weekly_costs || [],
+          monthly_costs: response.monthly_costs || [],
         };
       }
     } catch (error) {
@@ -176,13 +183,25 @@ export const store = createStore("auditTrail", {
     void this.loadTickets();
   },
 
+  activeCostData() {
+    if (this.costPeriod === "weekly") return this.summary.weekly_costs || [];
+    if (this.costPeriod === "monthly") return this.summary.monthly_costs || [];
+    return this.summary.daily_costs || [];
+  },
+
   chartRows() {
-    const rows = Array.isArray(this.summary.daily_costs) ? this.summary.daily_costs : [];
+    const rows = Array.isArray(this.activeCostData()) ? this.activeCostData() : [];
+    const limit = this.costPeriod === "monthly" ? 24 : this.costPeriod === "weekly" ? 26 : 30;
     const max = rows.reduce((acc, item) => Math.max(acc, Number(item.total_cost_usd || 0)), 0) || 1;
-    return rows.slice(0, 30).map((item) => ({
+    return rows.slice(0, limit).map((item) => ({
       ...item,
+      label: item.period || item.day || "",
       percent: Math.max(4, Math.round((Number(item.total_cost_usd || 0) / max) * 100)),
     }));
+  },
+
+  setCostPeriod(period) {
+    this.costPeriod = period;
   },
 
   parsedToolCalls() {

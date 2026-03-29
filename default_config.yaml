@@ -1,5 +1,5 @@
 enabled: true
-summary_max_chars: 500
+summary_max_chars: 2000
 auto_tags: []
 cost_log_fetch_count: 100
 default_cost_model: minimax-m2.5

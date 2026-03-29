@@ -63,6 +63,8 @@ class SummaryResult(TypedDict):
     total_cost_usd: float
     avg_duration_s: float
     daily_costs: list[dict[str, object]]
+    weekly_costs: list[dict[str, object]]
+    monthly_costs: list[dict[str, object]]
 
 
 class TicketCreate(TypedDict):
@@ -331,35 +333,70 @@ class TicketStore:
                 """,
                 tuple(params),
             ).fetchone()
-            chart_rows = conn.execute(
+            daily_rows = conn.execute(
                 f"""
                 SELECT
-                    DATE(started_at, 'unixepoch') AS day,
+                    DATE(started_at, 'unixepoch') AS period,
                     agent_profile,
-                    COALESCE(SUM(cost_usd), 0) AS total_cost_usd
+                    COALESCE(SUM(cost_usd), 0) AS total_cost_usd,
+                    COUNT(*) AS task_count
                 FROM tickets
                 {where_sql}
                 GROUP BY DATE(started_at, 'unixepoch'), agent_profile
-                ORDER BY day DESC
+                ORDER BY period DESC
                 LIMIT 300
                 """,
                 tuple(params),
             ).fetchall()
+            weekly_rows = conn.execute(
+                f"""
+                SELECT
+                    STRFTIME('%Y-W%W', started_at, 'unixepoch') AS period,
+                    agent_profile,
+                    COALESCE(SUM(cost_usd), 0) AS total_cost_usd,
+                    COUNT(*) AS task_count
+                FROM tickets
+                {where_sql}
+                GROUP BY STRFTIME('%Y-W%W', started_at, 'unixepoch'), agent_profile
+                ORDER BY period DESC
+                LIMIT 100
+                """,
+                tuple(params),
+            ).fetchall()
+            monthly_rows = conn.execute(
+                f"""
+                SELECT
+                    STRFTIME('%Y-%m', started_at, 'unixepoch') AS period,
+                    agent_profile,
+                    COALESCE(SUM(cost_usd), 0) AS total_cost_usd,
+                    COUNT(*) AS task_count
+                FROM tickets
+                {where_sql}
+                GROUP BY STRFTIME('%Y-%m', started_at, 'unixepoch'), agent_profile
+                ORDER BY period DESC
+                LIMIT 60
+                """,
+                tuple(params),
+            ).fetchall()
 
-        daily_costs = [
-            {
-                "day": str(item["day"]),
-                "agent_profile": str(item["agent_profile"]),
-                "total_cost_usd": float(item["total_cost_usd"] or 0),
-            }
-            for item in chart_rows
-        ]
+        def _format_rows(rows):
+            return [
+                {
+                    "period": str(item["period"]),
+                    "agent_profile": str(item["agent_profile"]),
+                    "total_cost_usd": float(item["total_cost_usd"] or 0),
+                    "task_count": int(item["task_count"] or 0),
+                }
+                for item in rows
+            ]
 
         return SummaryResult(
             total_tasks=int(row["total_tasks"] or 0) if row is not None else 0,
             total_cost_usd=float(row["total_cost_usd"] or 0) if row is not None else 0.0,
             avg_duration_s=float(row["avg_duration_s"] or 0) if row is not None else 0.0,
-            daily_costs=daily_costs,
+            daily_costs=_format_rows(daily_rows),
+            weekly_costs=_format_rows(weekly_rows),
+            monthly_costs=_format_rows(monthly_rows),
         )
 
     def export_csv(self, project: str | None, file_path: str | Path) -> Path:

@@ -6,8 +6,34 @@ from pathlib import Path
 from flask import send_file
 from helpers.api import ApiHandler, Request, Response
 
-from usr.plugins.ciq_audit_trail.helpers.runtime import resolve_project_info
+from usr.plugins.ciq_audit_trail.helpers.runtime import ProjectInfo, resolve_project_info
 from usr.plugins.ciq_audit_trail.helpers.ticket_store import TicketFilters, TicketStore
+
+
+def _resolve_project_from_context(context: object | None) -> ProjectInfo | None:
+    """Try to resolve project info directly from the context when agent0 is unavailable."""
+    if context is None:
+        return None
+
+    # Try context.project_name + helpers.projects
+    for attr in ("project_name", "project"):
+        name = getattr(context, attr, None)
+        if isinstance(name, str) and name:
+            try:
+                from helpers import projects
+                root = Path(projects.get_project_folder(name))
+                return ProjectInfo(name=name, root=root)
+            except Exception:
+                pass
+
+    # Try context.project_root / work_dir directly
+    for attr in ("project_root", "root_path", "work_dir"):
+        value = getattr(context, attr, None)
+        if isinstance(value, (str, Path)) and str(value):
+            root = Path(value)
+            return ProjectInfo(name=root.name, root=root)
+
+    return None
 
 
 class AuditApi(ApiHandler):
@@ -18,18 +44,25 @@ class AuditApi(ApiHandler):
         agent = getattr(context, "agent0", None) if context is not None else None
         project_info = resolve_project_info(agent)
 
+        # Fallback: resolve from the context directly when agent0 is unavailable
+        if not project_info.name and context is not None:
+            ctx_info = _resolve_project_from_context(context)
+            if ctx_info is not None:
+                project_info = ctx_info
+
+        resolved_project = str(input.get("project", "") or project_info.name or "default")
         store = TicketStore(
             agent,
-            project_name=str(input.get("project", "") or project_info.name or "default"),
+            project_name=resolved_project,
             project_root=project_info.root,
         )
 
         if action == "list_tickets":
-            return self._list_tickets(store, input)
+            return {**self._list_tickets(store, input), "project_name": resolved_project}
         if action == "get_ticket":
             return self._get_ticket(store, input)
         if action == "get_summary":
-            return self._get_summary(store, input)
+            return {**self._get_summary(store, input), "project_name": resolved_project}
         if action == "export":
             return self._export(store, input)
         if action == "delete_ticket":
